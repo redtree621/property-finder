@@ -1,0 +1,46 @@
+name: 物件自動検索
+
+on:
+  schedule:
+    # JST = UTC+9
+    - cron: "0 23 * * *"   # 08:00 JST
+    - cron: "0 4 * * *"    # 13:00 JST
+    - cron: "0 9 * * *"    # 18:00 JST
+  workflow_dispatch:         # 手動実行も可
+
+permissions:
+  contents: write            # seen_properties.json を push するために必要
+
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run property search
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python main.py
+
+      - name: Save seen properties to repo
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add seen_properties.json
+          git diff --staged --quiet && echo "変更なし" || \
+            git commit -m "chore: update seen properties [skip ci]"
+          git push
